@@ -1,0 +1,1617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Resume Lab - Pixel Art Educational Game</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    /* Retro Pixel Styling */
+    .font-pixel {
+      font-family: 'Press Start 2P', monospace;
+      line-height: 1.5;
+    }
+    .font-retro {
+      font-family: 'VT323', monospace;
+      line-height: 1.2;
+    }
+    
+    /* Pixel art border effects */
+    .pixel-border {
+      border-style: solid;
+      border-width: 4px;
+      border-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12'><path d='M2 2h2v2H2zm2-2h4v2H4zm4 2h2v2H8zm2 2h2v4h-2zm-2 4h2v2H8zm-4 2h4v-2H4zm-2-2h2v-2H2zm-2-4h2v4H0z' fill='%231e293b'/></svg>") 4 repeat;
+    }
+
+    .pixel-border-gold {
+      border-style: solid;
+      border-width: 4px;
+      border-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12'><path d='M2 2h2v2H2zm2-2h4v2H4zm4 2h2v2H8zm2 2h2v4h-2zm-2 4h2v2H8zm-4 2h4v-2H4zm-2-2h2v-2H2zm-2-4h2v4H0z' fill='%23eab308'/></svg>") 4 repeat;
+    }
+
+    .pixel-btn {
+      position: relative;
+      transition: all 0.1s ease;
+      cursor: pointer;
+    }
+    .pixel-btn:active {
+      transform: translateY(2px);
+    }
+    
+    /* Canvas styling */
+    canvas {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* Screen container for arcade feel */
+    .arcade-glow {
+      box-shadow: 0 0 20px rgba(16, 185, 129, 0.2), inset 0 0 100px rgba(0,0,0,0.8);
+    }
+
+    /* Scanlines effect for classic CRT look */
+    .scanlines {
+      position: relative;
+      overflow: hidden;
+    }
+    .scanlines::before {
+      content: " ";
+      display: block;
+      position: absolute;
+      top: 0; left: 0; bottom: 0; right: 0;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+      z-index: 10;
+      background-size: 100% 4px, 6px 100%;
+      pointer-events: none;
+    }
+
+    /* Animated text indicator */
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+    .pulse-text {
+      animation: pulse 1.5s infinite;
+    }
+
+    /* Page Transitions */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .page-transition {
+      animation: fadeIn 0.3s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-white min-h-screen flex flex-col items-center justify-center p-2 md:p-4 select-none overflow-hidden">
+
+  <div class="relative w-full max-w-6xl bg-slate-900 border-8 border-slate-800 rounded-lg p-2 md:p-4 flex flex-col gap-3 shadow-2xl overflow-hidden scanlines arcade-glow">
+    
+    <div class="flex items-center justify-between border-b-4 border-slate-700 pb-2 flex-wrap gap-2">
+      <div class="flex items-center gap-3">
+        <div class="w-4 h-4 bg-red-500 rounded-full animate-ping"></div>
+        <h1 class="font-pixel text-sm md:text-base tracking-widest text-emerald-400 drop-shadow-md">AI RESUME LAB v2.0</h1>
+      </div>
+      <div id="hud" class="hidden flex items-center gap-4 text-sm md:text-base font-pixel text-slate-200">
+        <div class="flex items-center gap-2">
+          <span>PROGRESS:</span>
+          <div class="w-24 md:w-32 bg-slate-800 h-5 border-2 border-slate-600 p-0.5 flex">
+            <div id="hud-progress-bar" class="bg-emerald-500 h-full w-0 transition-all duration-300"></div>
+          </div>
+          <span id="hud-progress-percent" class="text-emerald-400 text-base md:text-lg drop-shadow-md">0%</span>
+        </div>
+        <div>
+          <span>BADGES: <span id="hud-badges" class="text-yellow-400 text-base md:text-lg drop-shadow-md">0/8</span></span>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="sound-btn" class="p-2 bg-slate-800 hover:bg-slate-700 rounded text-slate-200 hover:text-white flex items-center gap-2 transition text-xs font-pixel" title="Toggle Music">
+          <i data-lucide="volume-2" class="w-5 h-5"></i>
+          <span class="hidden md:inline">AUDIO: ON</span>
+        </button>
+        <button id="menu-badge-btn" class="hidden p-2 bg-slate-800 hover:bg-slate-700 rounded text-slate-200 hover:text-white flex items-center gap-2 transition text-xs font-pixel" title="View Badges">
+          <i data-lucide="award" class="w-5 h-5 text-yellow-400"></i>
+          <span class="hidden md:inline">BADGES</span>
+        </button>
+        <button id="pause-btn" class="hidden p-2 bg-slate-800 hover:bg-slate-700 rounded text-slate-200 hover:text-white flex items-center gap-2 transition text-xs font-pixel" title="Pause Game">
+          <i data-lucide="pause" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </div>
+
+    <div class="relative bg-black rounded border-4 border-slate-950 flex flex-col items-center justify-center overflow-hidden h-[540px]">
+      
+      <canvas id="gameCanvas" width="1080" height="540" class="w-full h-full block bg-slate-900"></canvas>
+
+      <div id="main-menu" class="absolute inset-0 bg-slate-950 flex flex-col items-center justify-center p-6 z-20 text-center overflow-y-auto">
+        <div class="absolute inset-0 opacity-10 bg-[radial-gradient(#10b981_1px,transparent_1px)] [background-size:16px_16px] pointer-events-none"></div>
+        
+        <div class="z-10 flex flex-col items-center max-w-xl my-auto py-8">
+          <div class="text-yellow-400 font-pixel text-3xl md:text-5xl mb-4 drop-shadow-[0_4px_0_rgba(180,83,9,1)] tracking-tight">AI RESUME LAB</div>
+          <p class="font-retro text-2xl md:text-4xl text-emerald-200 mb-6 max-w-lg tracking-wider leading-relaxed drop-shadow-md">
+            Walk the school corridors, master essential lessons on using AI responsibly, and build a winning resume blueprint.
+          </p>
+
+          <div class="flex flex-col gap-4 w-72">
+            <button id="play-btn" class="pixel-btn pixel-border bg-emerald-600 hover:bg-emerald-500 text-white font-pixel py-4 px-6 text-sm md:text-base tracking-widest uppercase shadow-[0_4px_0_#047857]">
+              Start Academy
+            </button>
+            <button id="instructions-btn" class="pixel-btn pixel-border bg-slate-800 hover:bg-slate-700 text-slate-200 font-pixel py-3 px-6 text-xs md:text-sm tracking-widest uppercase">
+              How To Play
+            </button>
+            <button id="reset-progress-btn" class="hidden text-red-400 hover:text-red-300 font-retro text-2xl tracking-wider underline mt-2">
+              Reset Academy Save
+            </button>
+          </div>
+          
+          <div class="mt-8 text-slate-400 font-retro text-xl md:text-2xl drop-shadow-sm">
+            Controls: <kbd class="px-2 py-1 bg-slate-800 rounded font-pixel text-sm text-white">A</kbd> / <kbd class="px-2 py-1 bg-slate-800 rounded font-pixel text-sm text-white">D</kbd> or <kbd class="px-2 py-1 bg-slate-800 rounded font-pixel text-sm text-white">←</kbd> / <kbd class="px-2 py-1 bg-slate-800 rounded font-pixel text-sm text-white">→</kbd> to Walk | <kbd class="px-2 py-1 bg-slate-800 rounded font-pixel text-sm text-emerald-400">E</kbd> to Enter
+          </div>
+        </div>
+      </div>
+
+      <div id="instructions-screen" class="hidden absolute inset-0 bg-slate-950/95 flex flex-col items-center justify-center p-6 z-25 text-center">
+        <div class="z-10 flex flex-col items-center max-w-2xl bg-slate-900 pixel-border p-8 rounded shadow-2xl">
+          <div class="text-emerald-400 font-pixel text-xl md:text-2xl mb-6 drop-shadow-md">ACADEMY MANUAL</div>
+          <div class="text-left font-retro text-2xl md:text-3xl text-slate-300 space-y-5 mb-8 leading-relaxed">
+            <p>1. <span class="text-white font-bold">Explore the Hallway:</span> Walk left or right. Watch for the colored classroom doors.</p>
+            <p>2. <span class="text-white font-bold">Learn Smart Strategy:</span> Press <kbd class="px-2 bg-slate-800 rounded font-pixel text-sm text-emerald-400">E</kbd> when in front of any door to step inside.</p>
+            <p>3. <span class="text-white font-bold">Solve Interactive Quizzes:</span> Read the AI collaboration blueprint, then solve the quiz to earn your Badge!</p>
+            <p>4. <span class="text-white font-bold">Graduate:</span> Earn all 8 Badges to claim your official Diploma!</p>
+          </div>
+          <button id="back-to-menu-btn" class="pixel-btn pixel-border bg-emerald-600 hover:bg-emerald-500 text-white font-pixel py-3 px-8 text-sm md:text-base">
+            Back to Menu
+          </button>
+        </div>
+      </div>
+
+      <div id="classroom-modal" class="hidden absolute inset-0 bg-black/85 flex items-center justify-center z-30">
+        <div class="w-full h-full bg-slate-950 border-4 border-slate-700 flex flex-col gap-3 p-4 relative shadow-2xl overflow-hidden">
+          
+          <div class="flex items-center justify-between border-b-4 border-slate-800 pb-3 shrink-0">
+            <div class="flex items-center gap-4">
+              <div class="bg-slate-800 text-white font-pixel text-xs md:text-sm p-2 px-3 border-2 border-slate-600 rounded drop-shadow-md" id="modal-class-number">Classroom 1</div>
+              <h2 class="font-pixel text-base md:text-xl drop-shadow-md" id="modal-class-title">Lesson Title</h2>
+            </div>
+            <button id="modal-close-btn" class="text-slate-400 hover:text-white font-pixel text-2xl bg-slate-900 px-3 py-1 rounded border-2 border-slate-800 hover:bg-slate-800 transition-colors">&times;</button>
+          </div>
+
+          <div id="modal-content-area" class="w-full flex-1 flex flex-col overflow-hidden">
+            
+            <div id="page-1" class="page-transition flex flex-col gap-3 flex-1 overflow-y-auto">
+              <div class="bg-slate-900 border-4 border-slate-800 p-4 rounded shadow-inner flex flex-col gap-4">
+                <div class="font-pixel text-xs md:text-sm text-yellow-400 border-b-2 border-slate-700 pb-2 flex items-center justify-between shrink-0">
+                  <span>BOARD LESSON</span>
+                  <i data-lucide="sparkles" class="w-5 h-5 text-yellow-400"></i>
+                </div>
+                
+                <div class="font-retro text-xl md:text-2xl text-white space-y-3 leading-snug drop-shadow-sm" id="modal-lesson-body">
+                  </div>
+                
+                <div class="bg-slate-950 p-4 rounded border-2 border-slate-800 mt-2">
+                  <div class="font-pixel text-xs text-emerald-400 mb-3 drop-shadow-sm flex items-center gap-2">
+                    <i data-lucide="lightbulb" class="w-4 h-4"></i> PRO TIP: HOW AI HELPS:
+                  </div>
+                  <ul class="font-retro text-lg md:text-xl text-slate-300 list-disc pl-6 space-y-2" id="modal-ai-tips">
+                    </ul>
+                </div>
+
+                <div class="bg-black border-4 border-slate-800 p-3 rounded shadow-lg shrink-0 mt-2">
+                  <div class="font-pixel text-[10px] text-blue-400 flex items-center gap-2 mb-2">
+                    <i data-lucide="terminal" class="w-4 h-4"></i>
+                    <span>EXAMPLE AI PROMPT</span>
+                  </div>
+                  <div class="bg-slate-950 font-retro text-lg md:text-xl text-green-400 p-3 border-2 border-slate-800 rounded select-all break-words cursor-pointer hover:bg-slate-900 transition-colors" title="Click to copy prompt" id="modal-ai-prompt">
+                    </div>
+                  <span class="text-sm font-retro text-slate-500 mt-2 block italic text-center">Click text above to copy prompt.</span>
+                </div>
+              </div>
+            </div>
+
+            <div id="page-2" class="hidden page-transition flex flex-col gap-4 flex-1 overflow-y-auto">
+              <div class="bg-stone-900 border-4 border-stone-700 p-4 rounded flex flex-col shadow-lg">
+                <div class="font-pixel text-xs text-yellow-400 flex items-center gap-2 mb-3 shrink-0">
+                  <i data-lucide="check-square" class="w-4 h-4"></i>
+                  <span>APPLY YOUR KNOWLEDGE</span>
+                </div>
+                <p class="font-retro text-xl md:text-2xl text-white mb-4 leading-snug drop-shadow-sm shrink-0" id="quiz-question">
+                  </p>
+                <div class="flex flex-col gap-2" id="quiz-options">
+                  </div>
+                <div id="quiz-feedback" class="hidden mt-3 p-3 rounded text-center text-sm md:text-base font-pixel shrink-0"></div>
+              </div>
+            </div>
+
+            <div id="badge-animation-container" class="hidden page-transition bg-slate-900 border-4 border-slate-800 rounded p-10 flex flex-col items-center justify-center min-h-[400px]">
+              </div>
+
+          </div>
+
+          <div id="modal-bottom-bar" class="flex justify-between items-center mt-2 border-t-4 border-slate-800 pt-3 bg-slate-950 shrink-0">
+            <button id="modal-back-btn" class="hidden pixel-btn pixel-border bg-slate-800 hover:bg-slate-700 text-slate-200 font-pixel py-3 px-6 text-sm md:text-base">
+              Back
+            </button>
+            <div class="flex-1 text-center font-retro text-slate-400 text-lg hidden md:block px-4">
+              Remember: Work collaboratively with AI, don't just copy-paste!
+            </div>
+            <button id="modal-next-btn" class="pixel-btn pixel-border bg-blue-600 hover:bg-blue-500 text-white font-pixel py-3 px-6 text-sm md:text-base shadow-[0_4px_0_#2563eb]">
+              Next: Challenge
+            </button>
+            <button id="modal-complete-btn" class="hidden pixel-btn pixel-border bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-pixel py-3 px-6 text-sm md:text-base shadow-[0_4px_0_#047857]" disabled>
+              Earn Badge
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="badge-modal" class="hidden absolute inset-0 bg-black/90 flex items-center justify-center p-4 z-40">
+        <div class="w-full max-w-3xl max-h-[90%] bg-slate-900 pixel-border rounded relative flex flex-col shadow-2xl overflow-hidden">
+          
+          <div class="flex justify-center items-center border-b-4 border-slate-700 p-4 md:p-6 shrink-0 bg-slate-900 z-10">
+            <div class="flex items-center gap-3">
+              <i data-lucide="award" class="text-yellow-400 w-8 h-8"></i>
+              <h2 class="font-pixel text-base md:text-lg text-yellow-400 drop-shadow-md">YOUR BADGE CASE</h2>
+            </div>
+          </div>
+
+          <div class="flex-1 overflow-y-auto p-4 md:p-6 flex flex-col gap-6">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4" id="badge-grid">
+              </div>
+
+            <div class="text-center font-retro text-slate-300 text-2xl md:text-3xl leading-relaxed mt-4">
+              Earn badges by learning smart resume practices inside each of our 8 colorful classrooms.
+            </div>
+          </div>
+
+          <div class="flex justify-center items-center border-t-4 border-slate-700 p-4 shrink-0 bg-slate-900 z-10">
+            <button id="badge-close-btn" class="pixel-btn pixel-border bg-slate-800 hover:bg-slate-700 text-slate-200 font-pixel py-3 px-8 text-sm md:text-base transition-colors">
+              Close Badges
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="pause-modal" class="hidden absolute inset-0 bg-black/90 flex items-center justify-center z-40">
+        <div class="bg-slate-900 pixel-border p-8 rounded text-center max-w-sm flex flex-col gap-5 shadow-2xl">
+          <div class="font-pixel text-yellow-500 text-lg md:text-xl tracking-widest mb-4 drop-shadow-md">GAME PAUSED</div>
+          <button id="pause-resume-btn" class="pixel-btn pixel-border bg-emerald-600 hover:bg-emerald-500 text-white font-pixel py-3 text-sm">
+            Resume Academy
+          </button>
+          <button id="pause-instructions-btn" class="pixel-btn pixel-border bg-slate-800 hover:bg-slate-700 text-slate-200 font-pixel py-3 text-sm">
+            Help Guide
+          </button>
+          <button id="pause-exit-btn" class="pixel-btn pixel-border bg-red-800 hover:bg-red-700 text-red-100 font-pixel py-3 text-sm">
+            Exit to Menu
+          </button>
+        </div>
+      </div>
+
+      <div id="graduation-modal" class="hidden absolute inset-0 bg-slate-950/95 flex items-start sm:items-center justify-center p-4 md:p-6 z-50 overflow-y-auto">
+        <div class="max-w-3xl my-auto shrink-0 bg-amber-950/50 border-8 border-yellow-500 rounded-lg p-6 md:p-8 flex flex-col items-center justify-center text-center relative shadow-[0_0_80px_rgba(234,179,8,0.4)]">
+          <div class="text-yellow-400 font-pixel text-xl md:text-4xl tracking-wide mb-6 animate-bounce drop-shadow-[0_4px_0_rgba(180,83,9,1)]">
+            🎓 GRADUATION DAY!
+          </div>
+
+          <div class="w-40 h-40 my-4 flex items-center justify-center bg-yellow-950/80 border-4 border-yellow-400 rounded-full shadow-2xl relative">
+            <svg class="w-24 h-24 text-yellow-400 drop-shadow-lg" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14zm-4 6v-7.5l4-2.222"></path>
+            </svg>
+            <div class="absolute -right-4 -bottom-2 bg-yellow-500 text-slate-950 font-pixel text-xs p-2 border-2 border-white rounded transform rotate-12 shadow-xl">
+              GRADUATE
+            </div>
+          </div>
+
+          <div class="text-yellow-400 font-pixel text-sm md:text-base tracking-widest mt-4 uppercase drop-shadow-md">
+            🏆 Achievement Unlocked: AI Resume Lab Graduate
+          </div>
+
+          <div class="max-w-2xl text-stone-200 font-retro text-2xl md:text-3xl space-y-5 my-8 leading-relaxed bg-stone-900/90 p-6 border-4 border-stone-700 rounded-md text-left shadow-lg">
+            <p class="text-center font-bold text-yellow-400 text-3xl mb-4">Congratulations Scholar!</p>
+            <p>You completed every classroom lesson in <span class="text-emerald-400 font-bold">AI Resume Lab</span>.</p>
+            <p>Through interactive studies, you discovered how to responsibly utilize artificial intelligence to sharpen your professional portfolio: proofreading, enhancing clarity, styling word choices, structuring layout grids, parsing job targets, neutralizing vague claims, and prepping core mock interview dialogue.</p>
+            <p class="text-yellow-300 font-bold text-center mt-4">You are now ready to co-create with AI to elevate your real-world professional resume!</p>
+          </div>
+
+          <div class="flex gap-6 w-full justify-center max-w-lg">
+            <button id="grad-replay-btn" class="flex-1 pixel-btn pixel-border bg-emerald-600 hover:bg-emerald-500 text-white font-pixel py-4 text-sm md:text-base tracking-widest">
+              PLAY AGAIN
+            </button>
+            <button id="grad-menu-btn" class="flex-1 pixel-btn pixel-border bg-slate-800 hover:bg-slate-700 text-slate-200 font-pixel py-4 text-sm md:text-base tracking-widest">
+              MAIN MENU
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="action-prompt" class="hidden absolute bottom-8 bg-slate-900/95 border-4 border-emerald-500 p-3 px-6 rounded text-center shadow-xl font-pixel text-xs md:text-sm z-10 transition-all transform scale-100">
+        Press <span class="text-yellow-400 font-bold font-pixel drop-shadow-md text-base">E</span> to enter <br class="md:hidden"/><span id="target-classroom-name" class="text-white mt-1 md:mt-0 inline-block">Classroom 1</span>
+      </div>
+
+    </div>
+
+    <div class="md:hidden flex items-center justify-between bg-slate-900 p-3 rounded-lg border-4 border-slate-800 mt-2">
+      <div class="flex gap-3">
+        <button id="ctrl-left" class="w-16 h-16 bg-slate-800 active:bg-slate-700 border-4 border-slate-600 rounded flex items-center justify-center text-white active:scale-95 transition-all shadow-md">
+          <i data-lucide="arrow-left" class="w-10 h-10"></i>
+        </button>
+        <button id="ctrl-right" class="w-16 h-16 bg-slate-800 active:bg-slate-700 border-4 border-slate-600 rounded flex items-center justify-center text-white active:scale-95 transition-all shadow-md">
+          <i data-lucide="arrow-right" class="w-10 h-10"></i>
+        </button>
+      </div>
+      <div class="flex gap-3">
+        <button id="ctrl-action" class="w-24 h-16 bg-emerald-600 active:bg-emerald-500 border-4 border-emerald-500 rounded font-pixel text-xs text-white active:scale-95 transition-all flex flex-col items-center justify-center gap-1 shadow-md">
+          <i data-lucide="door-open" class="w-6 h-6"></i>
+          <span>ENTER</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="text-center font-retro text-xl md:text-2xl text-slate-500 border-t-4 border-slate-800 pt-3 mt-2 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 px-2">
+      <span>AI Resume Lab - Learning to safely co-create with modern technology.</span>
+      <span class="text-emerald-500">Responsible AI Usage Blueprint &copy; 2026</span>
+    </div>
+
+  </div>
+
+  <script>
+    // --- EDUCATIONAL LESSONS DATA ---
+    const CLASSROOMS_DATA = [
+      {
+        id: 1,
+        number: "Classroom 1",
+        title: "Proofreading",
+        badge: "Proofreading Badge",
+        badgeDesc: "Mastery of spelling & syntax checks",
+        colorMain: "#3b82f6", // Blue
+        colorDark: "#1e3a8a",
+        themeText: "text-blue-400",
+        lesson: "Even strong resumes can contain small grammar, spelling, or punctuation mistakes. AI can review your resume for writing errors that are easy to overlook after reading your own work multiple times.",
+        tips: [
+          "Find hidden spelling mistakes instantly",
+          "Correct advanced grammar and punctuation",
+          "Improve basic sentence flow",
+          "Maintain consistent capitalization formats"
+        ],
+        prompt: "Review my resume for grammar, spelling, punctuation, and consistency. Explain any corrections you recommend.",
+        quiz: {
+          question: "Which of the following sentences has correct spelling and punctuation?",
+          options: [
+            "Their are several minor errors in my resume, but its ready.",
+            "There are several minor errors in my resume, but it's ready.",
+            "There are several minor errors in my resume, but its ready.",
+            "Their are several minor errors in my resume, but it's ready."
+          ],
+          correct: 1,
+          explanation: "There specifies place/existence, and it's is a contraction of 'it is'."
+        }
+      },
+      {
+        id: 2,
+        number: "Classroom 2",
+        title: "Improve Clarity",
+        badge: "Clarity Badge",
+        badgeDesc: "Removing clutter & improving readability",
+        colorMain: "#a855f7", // Purple
+        colorDark: "#581c87",
+        themeText: "text-purple-400",
+        lesson: "Sometimes you know exactly what you accomplished, but your resume may not communicate it clearly to employers. AI can identify sections that are confusing, too vague, or difficult to understand.",
+        tips: [
+          "Make descriptions simple and easy to read",
+          "Remove unnecessary filler words",
+          "Clarify confusing bullet points",
+          "Improve readability scores"
+        ],
+        prompt: "Identify any bullet points that are unclear or difficult to understand. Explain why they may be confusing and suggest one example of a clearer version.",
+        quiz: {
+          question: "Which option provides the clearest and most professional rewrite of: 'Responsible for doing stuff with clients daily'?",
+          options: [
+            "Did some client stuff every day of the week.",
+            "Managed daily communications and solved inquiries for 20+ clients.",
+            "Handled customer problems whenever they came in to help them.",
+            "Responsible for daily operations dealing with customer services."
+          ],
+          correct: 1,
+          explanation: "This version is action-oriented, precise, and includes measurable impact (20+ clients)."
+        }
+      },
+      {
+        id: 3,
+        number: "Classroom 3",
+        title: "Strengthen Your Wording",
+        badge: "Strong Wording Badge",
+        badgeDesc: "Replacing passive speech with active impact",
+        colorMain: "#ec4899", // Pink
+        colorDark: "#831843",
+        themeText: "text-pink-400",
+        lesson: "Employers often scan resumes quickly. Strong action verbs and concise language help your accomplishments stand out. Rather than asking AI to rewrite everything, ask it to explain how your wording could be stronger.",
+        tips: [
+          "Suggest stronger action verbs for sentences",
+          "Replace repetitive wording",
+          "Make bullet points more concise",
+          "Highlight accomplishments effectively"
+        ],
+        prompt: "Suggest stronger action verbs and explain how I can make my bullet points more impactful without changing the meaning.",
+        quiz: {
+          question: "Which action verb makes this achievement sound the most impactful: '[Verb] quarterly sales volume by 35% through targeted promotions.'?",
+          options: [
+            "Got",
+            "Helped increase",
+            "Maximized",
+            "Worked on"
+          ],
+          correct: 2,
+          explanation: "'Maximized' is a strong action verb that conveys high accountability and leadership."
+        }
+      },
+      {
+        id: 4,
+        number: "Classroom 4",
+        title: "Review Formatting",
+        badge: "Formatting Badge",
+        badgeDesc: "Visual symmetry and professional layouts",
+        colorMain: "#ef4444", // Red
+        colorDark: "#7f1d1d",
+        themeText: "text-red-400",
+        lesson: "A well-organized resume is easier to read and creates a more professional first impression. AI can analyze spacing, bullet points, and heading alignments to ensure consistent layout templates.",
+        tips: [
+          "Check spacing and alignment margins",
+          "Review font size & heading hierarchy",
+          "Verify bullet point formatting",
+          "Identify layout readability issues"
+        ],
+        prompt: "Review my resume for formatting consistency, spacing, headings, alignment, and readability. List any formatting improvements you recommend.",
+        quiz: {
+          question: "Why is consistent formatting critical on a resume?",
+          options: [
+            "It automatically makes your salary expectations higher.",
+            "It guarantees that a human recruiter reads it for over an hour.",
+            "It creates a professional first impression and increases readability.",
+            "AI requires specific fonts or it will delete the file."
+          ],
+          correct: 2,
+          explanation: "Clean and consistent layout represents professionalism, organization, and respect for the reader's time."
+        }
+      },
+      {
+        id: 5,
+        number: "Classroom 5",
+        title: "Compare to Job Description",
+        badge: "Resume Match Badge",
+        badgeDesc: "Mapping experiences to employer needs",
+        colorMain: "#f97316", // Orange
+        colorDark: "#7c2d12",
+        themeText: "text-orange-400",
+        lesson: "One of the most useful ways to use AI is comparing your resume with a specific job description. This does not mean fabricating credentials. Instead, it helps identify actual, existing experiences you've failed to emphasize.",
+        tips: [
+          "Identify missing skills or keywords from post",
+          "Show where your experience directly aligns",
+          "Suggest areas of experience to emphasize",
+          "Tailor keywords for applicant screening"
+        ],
+        prompt: "Compare my resume with this job description. Identify qualifications, skills, or keywords that appear in the job posting but are not clearly reflected in my resume. Do not add experiences I have not actually had.",
+        quiz: {
+          question: "What is the best way to use AI to compare your resume to a job description?",
+          options: [
+            "Ask AI to generate fake jobs and paste them in.",
+            "Have AI compare both texts to highlight your genuine, transferable skills that match.",
+            "Change all your job titles to match the description exactly.",
+            "Copy and paste the job description as white text in the background of your resume."
+          ],
+          correct: 1,
+          explanation: "Using AI to highlight genuine transferable skills is highly effective and completely honest."
+        }
+      },
+      {
+        id: 6,
+        number: "Classroom 6",
+        title: "Identify Weak Language",
+        badge: "Strong Language Badge",
+        badgeDesc: "Neutralizing vague and non-descript terms",
+        colorMain: "#14b8a6", // Teal
+        colorDark: "#134e4a",
+        themeText: "text-teal-400",
+        lesson: "Words like 'helped', 'worked on', or 'responsible for' don't always communicate the value of your contributions. AI can identify vague language and explain why stronger wording can better describe your work.",
+        tips: [
+          "Flag passive and overused phrases",
+          "Explain why wording could be improved",
+          "Suggest active, descriptive alternatives",
+          "Quantify statements with actual statistics"
+        ],
+        prompt: "Identify any weak or vague language in my resume. Explain why it could be stronger and provide one example improvement.",
+        quiz: {
+          question: "Which of the following demonstrates the strongest, most active wording?",
+          options: [
+            "Assisted the team in managing the official school website.",
+            "Was responsible for helping with website improvements.",
+            "Engineered interactive features, increasing website engagement by 20%.",
+            "Worked on the school website design and coding."
+          ],
+          correct: 2,
+          explanation: "This option uses an active verb ('Engineered') and provides a tangible, quantified result (20% increase)."
+        }
+      },
+      {
+        id: 7,
+        number: "Classroom 7",
+        title: "Prepare for Interviews",
+        badge: "Interview Prep Badge",
+        badgeDesc: "Turning resume points into speaking prompts",
+        colorMain: "#22c55e", // Green
+        colorDark: "#14532d",
+        themeText: "text-green-400",
+        lesson: "Your resume often guides interview questions. AI can act like a recruiter by identifying questions an employer might ask based on the details in your resume. This helps you prep behavioral answers.",
+        tips: [
+          "Predict questions tailored to your experience",
+          "Identify points you'll need to discuss",
+          "Practice explaining your achievements out loud"
+        ],
+        prompt: "Pretend you are a hiring manager reviewing my resume. What interview questions would you ask me based on my experiences?",
+        quiz: {
+          question: "How does AI help you prepare for an interview using your resume?",
+          options: [
+            "It can auto-generate questions a recruiter might ask based on your bullet points.",
+            "It dial-calls the employer to schedule the meeting.",
+            "It generates scripts that you must memorize and read word-for-word.",
+            "It changes your resume after the interview is completed."
+          ],
+          correct: 0,
+          explanation: "AI can generate highly specific mock questions, allowing you to practice authentic behavioral responses beforehand."
+        }
+      },
+      {
+        id: 8,
+        number: "Classroom 8",
+        title: "Overall Resume Feedback",
+        badge: "Recruiter Review Badge",
+        badgeDesc: "360-degree resume audit mastery",
+        colorMain: "#eab308", // Yellow/Gold
+        colorDark: "#713f12",
+        themeText: "text-yellow-400",
+        lesson: "Once you've finished your resume, AI can provide a final review from the perspective of a recruiter. This type of feedback can help you identify final strengths and opportunities for improvement before submission.",
+        tips: [
+          "Identify overall resume strengths",
+          "Highlight remaining opportunities to improve",
+          "Check for overlooked gaps or inconsistencies",
+          "Evaluate read times & clarity formatting"
+        ],
+        prompt: "Review my resume as if you were a recruiter. Identify three strengths, three areas for improvement, and explain your reasoning.",
+        quiz: {
+          question: "When receiving AI recruiter feedback, you should:",
+          options: [
+            "Ignore all comments and immediately submit without changes.",
+            "Accept every rewrite suggestion blindly without review.",
+            "Use critical thinking to adopt valuable structural feedback while keeping your authentic voice.",
+            "Rewrite your resume so it has zero technical terms."
+          ],
+          correct: 2,
+          explanation: "AI should serve as an advisor; the final decisions and authentic voice must always remain yours."
+        }
+      }
+    ];
+
+    // --- RETRO SOUNDS (WEB AUDIO API SYNTH) ---
+    class AudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.bgmNode = null;
+        this.bgmPlaying = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        if (this.muted) {
+          this.stopBGM();
+        } else {
+          this.init();
+          this.startBGM();
+        }
+        return this.muted;
+      }
+
+      playClick() {
+        if (this.muted) return;
+        this.init();
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(600, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(100, this.ctx.currentTime + 0.1);
+        gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.1);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.1);
+      }
+
+      playDoor() {
+        if (this.muted) return;
+        this.init();
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(150, this.ctx.currentTime);
+        osc.frequency.linearRampToValueAtTime(300, this.ctx.currentTime + 0.3);
+        gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.3);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.3);
+      }
+
+      playBadge() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const notes = [261.63, 329.63, 392.00, 523.25, 659.25]; // C major arpeggio
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+          gain.gain.setValueAtTime(0, now);
+          gain.gain.linearRampToValueAtTime(0.12, now + idx * 0.08 + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.08 + 0.3);
+          osc.start(now + idx * 0.08);
+          osc.stop(now + idx * 0.08 + 0.3);
+        });
+      }
+
+      playWalk() {
+        if (this.muted) return;
+        this.init();
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(150, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(40, this.ctx.currentTime + 0.05);
+        gain.gain.setValueAtTime(0.06, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.05);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.05);
+      }
+
+      playFanfare() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const notes = [261.63, 329.63, 392.00, 523.25, 392.00, 523.25, 783.99]; 
+        const durations = [0.15, 0.15, 0.15, 0.25, 0.1, 0.1, 0.5];
+        let runningTime = now;
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(freq, runningTime);
+          gain.gain.setValueAtTime(0.08, runningTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, runningTime + durations[idx]);
+          osc.start(runningTime);
+          osc.stop(runningTime + durations[idx]);
+          runningTime += durations[idx] * 0.8;
+        });
+      }
+
+      startBGM() {
+        if (this.muted || this.bgmPlaying) return;
+        this.init();
+        this.bgmPlaying = true;
+        const playBar = () => {
+          if (!this.bgmPlaying || this.muted) return;
+          const tempo = 130; 
+          const beatDuration = 60 / tempo;
+          const barDuration = beatDuration * 4;
+          const now = this.ctx.currentTime;
+          const chords = [
+            [261.63, 329.63, 392.00], // C
+            [349.23, 440.00, 261.63], // F
+            [392.00, 493.88, 293.66], // G
+            [440.00, 261.63, 329.63]  // Am
+          ];
+          const chord = chords[Math.floor(Math.random() * chords.length)];
+          chord.forEach((freq, index) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + (index * beatDuration));
+            gain.gain.setValueAtTime(0, now);
+            gain.gain.linearRampToValueAtTime(0.05, now + (index * beatDuration) + 0.05);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + (index * beatDuration) + beatDuration * 2);
+            osc.start(now + (index * beatDuration));
+            osc.stop(now + (index * beatDuration) + beatDuration * 2);
+          });
+          const bassNotes = [130.81, 174.61, 196.00, 220.00];
+          const bassOsc = this.ctx.createOscillator();
+          const bassGain = this.ctx.createGain();
+          bassOsc.connect(bassGain);
+          bassGain.connect(this.ctx.destination);
+          bassOsc.type = 'triangle';
+          bassOsc.frequency.setValueAtTime(bassNotes[Math.floor(Math.random() * bassNotes.length)], now);
+          bassGain.gain.setValueAtTime(0.06, now);
+          bassGain.gain.exponentialRampToValueAtTime(0.001, now + barDuration - 0.1);
+          bassOsc.start(now);
+          bassOsc.stop(now + barDuration);
+          this.bgmTimeout = setTimeout(playBar, barDuration * 1000);
+        };
+        playBar();
+      }
+
+      stopBGM() {
+        this.bgmPlaying = false;
+        if (this.bgmTimeout) {
+          clearTimeout(this.bgmTimeout);
+        }
+      }
+    }
+
+    const audio = new AudioEngine();
+
+    // --- GAME ENGINE AND STATES ---
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // Disable context menu
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // Game variables
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'ai-resume-lab-save';
+    let gameState = {
+      playerX: 100,
+      completedClassrooms: [],
+      currentClassroom: null,
+      cameraX: 0
+    };
+
+    // Load Save Game
+    function loadSave() {
+      const saved = localStorage.getItem(appId);
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          gameState.completedClassrooms = parsed.completedClassrooms || [];
+        } catch (e) {
+          console.error("Failed to load save state", e);
+        }
+      }
+      updateHUD();
+    }
+
+    // Save Game
+    function saveGame() {
+      localStorage.setItem(appId, JSON.stringify({
+        completedClassrooms: gameState.completedClassrooms
+      }));
+      updateHUD();
+    }
+
+    // Reset Progress
+    function resetProgress() {
+      gameState.completedClassrooms = [];
+      saveGame();
+      updateHUD();
+      alertBox("Academy progress has been reset.");
+    }
+
+    // Helper custom alert
+    function alertBox(text) {
+      const feedback = document.getElementById('quiz-feedback');
+      if (feedback) {
+        feedback.innerText = text;
+        feedback.className = "mt-4 p-3 rounded text-center text-sm md:text-base font-pixel bg-slate-800 text-yellow-400 block border-2 border-slate-600";
+        setTimeout(() => {
+          feedback.className = "hidden";
+        }, 3000);
+      } else {
+        alert(text);
+      }
+    }
+
+    // Map & Dimensions
+    const HALLWAY_WIDTH = 3400; // Total scrolling width
+    const PLAYER_SPEED = 5;
+    const CAMERA_LERP = 0.1;
+    
+    // Player structure
+    const player = {
+      x: 150,
+      y: 365,
+      width: 56, // Slightly wider for scale
+      height: 74, // Taller avatar
+      vx: 0,
+      dir: 1, 
+      walkFrame: 0,
+      isWalking: false,
+      color: "#3b82f6"
+    };
+
+    const keys = {};
+
+    // Generate classroom doors positions mapping to dynamic colors
+    const DOORS = CLASSROOMS_DATA.map((classroom, index) => {
+      return {
+        id: classroom.id,
+        x: 400 + index * 360,
+        y: 265, // Planted firmly on the floor line
+        width: 80, // Wider doors
+        height: 160, // Taller doors down to the floor
+        ...classroom
+      };
+    });
+
+    // Handle inputs
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (e.code === 'KeyE') {
+        tryEnterClassroom();
+      }
+      if (e.code === 'Escape') {
+        closeModals();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys[e.code] = false;
+    });
+
+    // Responsive Mobile Screen Handlers
+    const btnLeft = document.getElementById('ctrl-left');
+    const btnRight = document.getElementById('ctrl-right');
+    const btnAction = document.getElementById('ctrl-action');
+
+    let touchLeft = false;
+    let touchRight = false;
+
+    btnLeft.addEventListener('touchstart', (e) => { e.preventDefault(); touchLeft = true; });
+    btnLeft.addEventListener('touchend', () => { touchLeft = false; });
+    btnRight.addEventListener('touchstart', (e) => { e.preventDefault(); touchRight = true; });
+    btnRight.addEventListener('touchend', () => { touchRight = false; });
+    btnAction.addEventListener('click', () => { tryEnterClassroom(); });
+
+    function checkClassroomInteraction() {
+      let nearAnyClassroom = false;
+      
+      for (const door of DOORS) {
+        const doorCenterX = door.x + door.width / 2;
+        const playerCenterX = player.x + player.width / 2;
+        
+        if (Math.abs(doorCenterX - playerCenterX) < 65) { // Wider grab area
+          gameState.currentClassroom = door;
+          nearAnyClassroom = true;
+          break;
+        }
+      }
+
+      const actionPrompt = document.getElementById('action-prompt');
+      const targetClassroomName = document.getElementById('target-classroom-name');
+      
+      if (nearAnyClassroom) {
+        targetClassroomName.innerText = `${gameState.currentClassroom.number}: ${gameState.currentClassroom.title}`;
+        actionPrompt.classList.remove('hidden');
+      } else {
+        gameState.currentClassroom = null;
+        actionPrompt.classList.add('hidden');
+      }
+    }
+
+    function tryEnterClassroom() {
+      if (gameState.currentClassroom) {
+        audio.playDoor();
+        openClassroomModal(gameState.currentClassroom);
+      }
+    }
+
+    function updateHUD() {
+      const completedCount = gameState.completedClassrooms.length;
+      const totalCount = CLASSROOMS_DATA.length;
+      const percentage = Math.round((completedCount / totalCount) * 100);
+
+      document.getElementById('hud-progress-bar').style.width = `${percentage}%`;
+      document.getElementById('hud-progress-percent').innerText = `${percentage}%`;
+      document.getElementById('hud-badges').innerText = `${completedCount}/${totalCount}`;
+    }
+
+    function openClassroomModal(classroom) {
+      player.vx = 0;
+      player.isWalking = false;
+
+      // 2-Page Modal Reset State
+      const page1 = document.getElementById('page-1');
+      const page2 = document.getElementById('page-2');
+      const animContainer = document.getElementById('badge-animation-container');
+      const bottomBar = document.getElementById('modal-bottom-bar');
+      const btnNext = document.getElementById('modal-next-btn');
+      const btnBack = document.getElementById('modal-back-btn');
+      const btnComplete = document.getElementById('modal-complete-btn');
+
+      page1.classList.remove('hidden');
+      page2.classList.add('hidden');
+      animContainer.classList.add('hidden');
+      bottomBar.classList.remove('hidden');
+      btnNext.classList.remove('hidden');
+      btnBack.classList.add('hidden');
+      btnComplete.classList.add('hidden');
+
+      // Theme Header Dynamically
+      const titleElem = document.getElementById('modal-class-title');
+      titleElem.innerText = classroom.title;
+      titleElem.className = `font-pixel text-base md:text-xl drop-shadow-md ${classroom.themeText}`;
+      
+      document.getElementById('modal-class-number').innerText = classroom.number;
+      
+      // Build clearer lesson body
+      document.getElementById('modal-lesson-body').innerHTML = `
+        <p class="font-bold mb-3 border-b border-slate-700 pb-2 ${classroom.themeText}">${classroom.title} Strategy</p>
+        <p class="opacity-95 leading-relaxed">${classroom.lesson}</p>
+      `;
+
+      // Build tips
+      const tipsList = document.getElementById('modal-ai-tips');
+      tipsList.innerHTML = '';
+      classroom.tips.forEach(tip => {
+        const li = document.createElement('li');
+        li.innerText = tip;
+        tipsList.appendChild(li);
+      });
+
+      // Prompt Box
+      const promptBox = document.getElementById('modal-ai-prompt');
+      promptBox.innerText = classroom.prompt;
+      
+      promptBox.onclick = () => {
+        const tempTextArea = document.createElement("textarea");
+        tempTextArea.value = classroom.prompt;
+        document.body.appendChild(tempTextArea);
+        tempTextArea.select();
+        try {
+          document.execCommand('copy');
+          const oldText = promptBox.innerText;
+          promptBox.innerText = "COPIED TO CLIPBOARD!";
+          audio.playClick();
+          setTimeout(() => {
+            promptBox.innerText = oldText;
+          }, 1500);
+        } catch (err) {
+          console.error("Failed copy", err);
+        }
+        document.body.removeChild(tempTextArea);
+      };
+
+      // Set up Quiz Challenge (High legibility text sizes)
+      const quiz = classroom.quiz;
+      document.getElementById('quiz-question').innerText = quiz.question;
+      
+      const optionsBox = document.getElementById('quiz-options');
+      optionsBox.innerHTML = '';
+
+      btnComplete.disabled = true; 
+      
+      const isCompleted = gameState.completedClassrooms.includes(classroom.id);
+      if (isCompleted) {
+        btnComplete.disabled = false;
+      }
+
+      quiz.options.forEach((option, idx) => {
+        const btn = document.createElement('button');
+        // Highly readable Retro font for quiz options scaled to fit nicely
+        btn.className = "font-retro text-left bg-stone-800 hover:bg-stone-700 p-3 text-lg md:text-xl border-4 border-stone-600 text-stone-200 rounded focus:outline-none focus:border-emerald-500 w-full transition-all leading-snug drop-shadow-sm";
+        btn.innerText = option;
+        
+        btn.onclick = () => {
+          audio.playClick();
+          const feedback = document.getElementById('quiz-feedback');
+          feedback.classList.remove('hidden');
+
+          if (idx === quiz.correct) {
+            feedback.className = "mt-3 p-3 rounded text-center text-sm md:text-base font-pixel bg-emerald-950 border-2 border-emerald-500 text-emerald-400 block shadow-lg";
+            feedback.innerText = "CORRECT! " + quiz.explanation;
+            btnComplete.disabled = false;
+            audio.playBadge();
+          } else {
+            feedback.className = "mt-3 p-3 rounded text-center text-sm md:text-base font-pixel bg-red-950 border-2 border-red-800 text-red-400 block shadow-lg";
+            feedback.innerText = "INCORRECT. Review the tip board and try again!";
+          }
+        };
+        optionsBox.appendChild(btn);
+      });
+
+      const feedback = document.getElementById('quiz-feedback');
+      feedback.classList.add('hidden');
+      feedback.innerText = '';
+
+      // Enhanced animated completion behavior
+      btnComplete.onclick = () => {
+        audio.playClick();
+        
+        // Hide standard interface and show big badge animation
+        page2.classList.add('hidden');
+        bottomBar.classList.add('hidden');
+        animContainer.classList.remove('hidden');
+        
+        animContainer.innerHTML = `
+          <div class="flex flex-col items-center justify-center h-full animate-bounce">
+            <i data-lucide="award" class="w-32 h-32 drop-shadow-[0_0_20px_rgba(250,204,21,0.8)]" style="color: ${classroom.colorMain}"></i>
+            <div class="font-pixel text-yellow-400 text-xl md:text-2xl mt-6 drop-shadow-md text-center tracking-widest leading-relaxed">
+               ${classroom.badge.toUpperCase()}<br/>EARNED!
+            </div>
+          </div>
+        `;
+        lucide.createIcons();
+
+        if (!gameState.completedClassrooms.includes(classroom.id)) {
+          gameState.completedClassrooms.push(classroom.id);
+          saveGame();
+        }
+        audio.playBadge();
+
+        setTimeout(() => {
+          closeModals();
+          if (gameState.completedClassrooms.length === CLASSROOMS_DATA.length) {
+            triggerGraduation();
+          }
+        }, 2000);
+      };
+
+      document.getElementById('classroom-modal').classList.remove('hidden');
+    }
+
+    function closeModals() {
+      document.getElementById('classroom-modal').classList.add('hidden');
+      document.getElementById('badge-modal').classList.add('hidden');
+      document.getElementById('pause-modal').classList.add('hidden');
+    }
+
+    // --- RENDER PIXEL ART GAME ---
+
+    const clouds = [
+      { x: 100, y: 50, s: 0.2, w: 100 },
+      { x: 600, y: 80, s: 0.15, w: 150 },
+      { x: 1100, y: 40, s: 0.25, w: 120 },
+      { x: 1700, y: 70, s: 0.1, w: 180 },
+      { x: 2300, y: 30, s: 0.2, w: 130 },
+      { x: 2900, y: 90, s: 0.15, w: 140 }
+    ];
+
+    let fireworks = [];
+    let isGraduated = false;
+
+    function addFirework() {
+      const colors = ['#f59e0b', '#10b981', '#3b82f6', '#ec4899', '#ef4444', '#ffffff'];
+      const x = Math.random() * canvas.width;
+      const y = Math.random() * (canvas.height / 2);
+      const color = colors[Math.floor(Math.random() * colors.length)];
+      for (let i = 0; i < 40; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 5 + 2;
+        fireworks.push({
+          x: x, y: y,
+          vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+          color: color, alpha: 1, decay: Math.random() * 0.02 + 0.015
+        });
+      }
+    }
+
+    function updateAndDrawFireworks() {
+      for (let i = fireworks.length - 1; i >= 0; i--) {
+        const f = fireworks[i];
+        f.x += f.vx;
+        f.y += f.vy;
+        f.vy += 0.05; 
+        f.alpha -= f.decay;
+        if (f.alpha <= 0) {
+          fireworks.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = f.alpha;
+        ctx.fillStyle = f.color;
+        ctx.fillRect(f.x, f.y, 5, 5);
+        ctx.restore();
+      }
+    }
+
+    // Main Draw Function
+    function draw() {
+      ctx.fillStyle = "#1e1b4b"; 
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const targetCameraX = player.x - canvas.width / 2 + player.width / 2;
+      gameState.cameraX += (targetCameraX - gameState.cameraX) * CAMERA_LERP;
+      gameState.cameraX = Math.max(0, Math.min(gameState.cameraX, HALLWAY_WIDTH - canvas.width));
+
+      ctx.save();
+      ctx.translate(-gameState.cameraX, 0);
+
+      // Sky
+      ctx.fillStyle = "#2e2a72";
+      ctx.fillRect(0, 0, HALLWAY_WIDTH, 200);
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.15)";
+      clouds.forEach(cloud => {
+        cloud.x += cloud.s * (player.isWalking ? -player.vx * 0.1 : 0.05); 
+        if (cloud.x < -200) cloud.x = HALLWAY_WIDTH + 200;
+        ctx.beginPath();
+        ctx.fillRect(cloud.x, cloud.y, cloud.w, 25);
+        ctx.fillRect(cloud.x + 20, cloud.y - 15, cloud.w - 40, 40);
+        ctx.fillRect(cloud.x + 40, cloud.y - 25, cloud.w - 80, 55);
+      });
+
+      // Wall
+      ctx.fillStyle = "#334155"; // Darker slate
+      ctx.fillRect(0, 150, HALLWAY_WIDTH, 270);
+      ctx.fillStyle = "#0f172a"; // Baseboard
+      ctx.fillRect(0, 410, HALLWAY_WIDTH, 15);
+
+      // Windows
+      for (let x = 100; x < HALLWAY_WIDTH; x += 300) {
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(x, 60, 90, 110);
+        ctx.fillStyle = "rgba(14, 165, 233, 0.25)";
+        ctx.fillRect(x + 6, 66, 78, 98);
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(x + 42, 66, 5, 98);
+        ctx.fillRect(x + 6, 115, 78, 5);
+      }
+
+      // Lockers
+      const lockerPositions = [200, 320, 600, 720, 1000, 1120, 1400, 1520, 1800, 1920, 2200, 2320, 2600, 2720, 3000, 3120];
+      lockerPositions.forEach(lx => {
+        let overlap = false;
+        DOORS.forEach(door => {
+          if (lx >= door.x - 40 && lx <= door.x + door.width + 40) overlap = true;
+        });
+        if (overlap) return;
+
+        ctx.fillStyle = "#1e40af"; 
+        ctx.fillRect(lx, 230, 45, 180);
+        ctx.fillStyle = "#3b82f6"; 
+        ctx.fillRect(lx + 3, 233, 39, 174);
+        ctx.fillStyle = "#1d4ed8"; 
+        ctx.fillRect(lx + 25, 233, 17, 174);
+
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(lx + 10, 245, 25, 5);
+        ctx.fillRect(lx + 10, 255, 25, 5);
+        ctx.fillRect(lx + 10, 380, 25, 5);
+        
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillRect(lx + 8, 300, 5, 25);
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillRect(lx + 9, 310, 7, 7); 
+      });
+
+      // Posters on the wall
+      const posters = [270, 670, 1070, 1470, 1870, 2270, 2670, 3070];
+      posters.forEach(px => {
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillRect(px, 170, 50, 70);
+        ctx.fillStyle = "#38bdf8"; 
+        ctx.fillRect(px + 4, 174, 42, 35);
+        ctx.fillStyle = "#94a3b8"; 
+        ctx.fillRect(px + 4, 215, 30, 4);
+        ctx.fillRect(px + 4, 223, 40, 4);
+        ctx.fillRect(px + 4, 231, 20, 4);
+      });
+
+      // Decorative Potted Plants on the floor
+      const plants = [120, 500, 880, 1280, 1680, 2080, 2480, 2880, 3280];
+      plants.forEach(px => {
+        // Pot
+        ctx.fillStyle = "#b45309";
+        ctx.fillRect(px, 395, 30, 30);
+        ctx.fillStyle = "#78350f";
+        ctx.fillRect(px - 5, 385, 40, 10);
+        // Leaves
+        ctx.fillStyle = "#166534";
+        ctx.beginPath();
+        ctx.arc(px + 15, 365, 20, 0, Math.PI*2);
+        ctx.fill();
+        ctx.fillStyle = "#15803d";
+        ctx.beginPath();
+        ctx.arc(px + 5, 375, 15, 0, Math.PI*2);
+        ctx.arc(px + 25, 375, 15, 0, Math.PI*2);
+        ctx.fill();
+      });
+
+      // Signs above doors
+      DOORS.forEach(door => {
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(door.x + 10, door.y - 50, 60, 30);
+        ctx.fillStyle = "#f1f5f9";
+        ctx.fillRect(door.x + 12, door.y - 48, 56, 26);
+        ctx.fillStyle = "#334155";
+        ctx.font = "bold 11px monospace";
+        ctx.fillText(`ROOM ${door.id}`, door.x + 16, door.y - 30);
+      });
+
+      // CLASSROOM DOORS
+      DOORS.forEach(door => {
+        const isCompleted = gameState.completedClassrooms.includes(door.id);
+
+        // Frame
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(door.x - 5, door.y - 5, door.width + 10, door.height + 5);
+
+        // Dynamic Main Door Body
+        ctx.fillStyle = door.colorMain; 
+        ctx.fillRect(door.x, door.y, door.width, door.height);
+
+        // Dynamic Inlay panels
+        ctx.fillStyle = door.colorDark;
+        ctx.fillRect(door.x + 8, door.y + 8, door.width - 16, 45);
+        ctx.fillRect(door.x + 8, door.y + 65, door.width - 16, 55);
+
+        // Door window pane
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(door.x + 16, door.y + 16, door.width - 32, 30);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.2)"; // Soft inner glow
+        ctx.fillRect(door.x + 19, door.y + 19, door.width - 38, 24);
+
+        // Doorknob
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fillRect(door.x + door.width - 18, door.y + door.height / 2 + 5, 10, 10);
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillRect(door.x + door.width - 16, door.y + door.height / 2 + 7, 6, 6);
+
+        // Checkmark badge
+        if (isCompleted) {
+          ctx.fillStyle = "#10b981"; 
+          ctx.beginPath();
+          ctx.arc(door.x + door.width / 2, door.y - 15, 12, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(door.x + door.width / 2 - 6, door.y - 15);
+          ctx.lineTo(door.x + door.width / 2 - 1, door.y - 10);
+          ctx.lineTo(door.x + door.width / 2 + 6, door.y - 19);
+          ctx.stroke();
+        }
+      });
+
+      // Floor
+      ctx.fillStyle = "#cbd5e1"; 
+      ctx.fillRect(0, 425, HALLWAY_WIDTH, 115);
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 4;
+      for (let x = 0; x < HALLWAY_WIDTH; x += 120) {
+        ctx.beginPath();
+        ctx.moveTo(x, 425);
+        ctx.lineTo(x, 540);
+        ctx.stroke();
+      }
+      ctx.lineWidth = 2;
+      for (let y = 425; y <= 540; y += 25) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(HALLWAY_WIDTH, y);
+        ctx.stroke();
+      }
+
+      // PLAYER
+      ctx.save();
+      ctx.translate(player.x + player.width / 2, player.y + player.height / 2);
+      ctx.scale(player.dir, 1); 
+
+      const pw = player.width;
+      const ph = player.height;
+      const halfW = -pw / 2;
+      const halfH = -ph / 2;
+
+      let walkBob = 0;
+      if (player.isWalking) {
+        walkBob = Math.sin(player.walkFrame * 0.5) * 5;
+      }
+
+      // Shoes (Positioned correctly at floor level)
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(halfW + 10, halfH + ph - 10 + (player.isWalking && Math.sin(player.walkFrame * 0.5) > 0 ? -5 : 0), 15, 10);
+      ctx.fillRect(halfW + pw - 25, halfH + ph - 10 + (player.isWalking && Math.sin(player.walkFrame * 0.5) <= 0 ? -5 : 0), 15, 10);
+
+      // Pants 
+      ctx.fillStyle = "#1d4ed8";
+      ctx.fillRect(halfW + 8, halfH + ph - 30 + walkBob, pw - 16, 20);
+
+      // Torso 
+      ctx.fillStyle = "#059669";
+      ctx.fillRect(halfW + 5, halfH + ph - 55 + walkBob, pw - 10, 25);
+      ctx.fillStyle = "#047857";
+      ctx.fillRect(halfW + 15, halfH + ph - 45 + walkBob, pw - 30, 12);
+
+      // Head 
+      ctx.fillStyle = "#ffedd5";
+      ctx.fillRect(halfW + 10, halfH + 2 + walkBob, pw - 20, 22);
+
+      // Hair 
+      ctx.fillStyle = "#451a03";
+      ctx.fillRect(halfW + 8, halfH - 6 + walkBob, pw - 16, 12);
+      ctx.fillRect(halfW + 8, halfH + 6 + walkBob, 8, 14); 
+
+      // Glasses
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(halfW + 28, halfH + 8 + walkBob, 16, 5); 
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(halfW + 30, halfH + 9 + walkBob, 12, 3); 
+
+      // Graduation cap
+      if (gameState.completedClassrooms.length === CLASSROOMS_DATA.length) {
+        ctx.fillStyle = "#1e293b"; 
+        ctx.beginPath();
+        ctx.moveTo(halfW + pw / 2 - 25, halfH - 15 + walkBob);
+        ctx.lineTo(halfW + pw / 2 + 25, halfH - 15 + walkBob);
+        ctx.lineTo(halfW + pw / 2 + 40, halfH - 5 + walkBob);
+        ctx.lineTo(halfW + pw / 2 - 40, halfH - 5 + walkBob);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#f59e0b";
+        ctx.fillRect(halfW + pw / 2 + 12, halfH - 7 + walkBob, 3, 12);
+        ctx.fillRect(halfW + pw / 2 + 10, halfH + 5 + walkBob, 6, 6);
+      }
+
+      ctx.restore();
+      ctx.restore(); 
+
+      if (isGraduated) {
+        updateAndDrawFireworks();
+        if (Math.random() < 0.05) {
+          addFirework();
+        }
+      }
+    }
+
+    let lastTime = 0;
+    function update(timestamp) {
+      player.vx = 0;
+      player.isWalking = false;
+
+      const overlays = [
+        document.getElementById('classroom-modal'),
+        document.getElementById('badge-modal'),
+        document.getElementById('pause-modal'),
+        document.getElementById('graduation-modal'),
+        document.getElementById('main-menu'),
+        document.getElementById('instructions-screen')
+      ];
+      const isWindowOpen = overlays.some(overlay => overlay && !overlay.classList.contains('hidden'));
+
+      if (!isWindowOpen) {
+        if (keys['KeyA'] || keys['ArrowLeft'] || touchLeft) {
+          player.vx = -PLAYER_SPEED;
+          player.dir = -1;
+          player.isWalking = true;
+        } else if (keys['KeyD'] || keys['ArrowRight'] || touchRight) {
+          player.vx = PLAYER_SPEED;
+          player.dir = 1;
+          player.isWalking = true;
+        }
+
+        player.x += player.vx;
+        player.x = Math.max(10, Math.min(player.x, HALLWAY_WIDTH - player.width - 10));
+
+        if (player.isWalking) {
+          const prevStep = Math.floor(player.walkFrame);
+          player.walkFrame += 0.4;
+          const currentStep = Math.floor(player.walkFrame);
+          // Play footstep roughly twice per animation loop cycle
+          if (currentStep % 7 === 0 && prevStep % 7 !== 0) {
+            audio.playWalk();
+          }
+        } else {
+          player.walkFrame = 0;
+        }
+
+        checkClassroomInteraction();
+      }
+
+      draw();
+      requestAnimationFrame(update);
+    }
+
+    // --- GAME CONTROL INTERFACE ---
+
+    document.getElementById('play-btn').onclick = () => {
+      audio.init();
+      audio.playClick();
+      audio.startBGM();
+      document.getElementById('main-menu').classList.add('hidden');
+      document.getElementById('hud').classList.remove('hidden');
+      document.getElementById('menu-badge-btn').classList.remove('hidden');
+      document.getElementById('pause-btn').classList.remove('hidden');
+    };
+
+    document.getElementById('instructions-btn').onclick = () => {
+      audio.playClick();
+      document.getElementById('instructions-screen').classList.remove('hidden');
+    };
+
+    document.getElementById('back-to-menu-btn').onclick = () => {
+      audio.playClick();
+      document.getElementById('instructions-screen').classList.add('hidden');
+    };
+
+    document.getElementById('menu-badge-btn').onclick = () => {
+      audio.playClick();
+      openBadgeChest();
+    };
+
+    function openBadgeChest() {
+      const grid = document.getElementById('badge-grid');
+      grid.innerHTML = '';
+
+      CLASSROOMS_DATA.forEach(classroom => {
+        const isEarned = gameState.completedClassrooms.includes(classroom.id);
+        const card = document.createElement('div');
+        // Match dynamic colors in badge box if earned!
+        card.className = `flex flex-col items-center justify-center p-4 rounded border-4 text-center transition-all ${
+          isEarned 
+            ? `bg-slate-900 border-[${classroom.colorMain}] shadow-lg` 
+            : 'bg-slate-950/80 border-slate-800 text-slate-500 saturate-50 opacity-50'
+        }`;
+        
+        // Dynamically style the inner border if earned
+        if(isEarned) card.style.borderColor = classroom.colorMain;
+
+        card.innerHTML = `
+          <div class="w-16 h-16 mb-3 flex items-center justify-center rounded-full bg-slate-950 border-4" style="${isEarned ? `border-color: ${classroom.colorMain}` : ''}">
+            <svg class="w-8 h-8 ${isEarned ? 'animate-pulse' : 'text-slate-700'}" style="${isEarned ? `color: ${classroom.colorMain}` : ''}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+            </svg>
+          </div>
+          <div class="font-pixel text-xs md:text-sm mb-2" style="${isEarned ? `color: ${classroom.colorMain}` : ''}">${classroom.badge}</div>
+          <div class="font-retro text-lg md:text-xl leading-snug ${isEarned ? 'text-slate-200' : 'text-slate-600'}">${isEarned ? classroom.badgeDesc : 'Locked'}</div>
+        `;
+        grid.appendChild(card);
+      });
+
+      document.getElementById('badge-modal').classList.remove('hidden');
+    }
+
+    document.getElementById('badge-close-btn').onclick = () => {
+      audio.playClick();
+      document.getElementById('badge-modal').classList.add('hidden');
+    };
+
+    document.getElementById('pause-btn').onclick = () => {
+      audio.playClick();
+      document.getElementById('pause-modal').classList.remove('hidden');
+    };
+
+    document.getElementById('pause-resume-btn').onclick = () => {
+      audio.playClick();
+      document.getElementById('pause-modal').classList.add('hidden');
+    };
+
+    document.getElementById('pause-instructions-btn').onclick = () => {
+      audio.playClick();
+      document.getElementById('instructions-screen').classList.remove('hidden');
+    };
+
+    document.getElementById('pause-exit-btn').onclick = () => {
+      audio.playClick();
+      closeModals();
+      document.getElementById('main-menu').classList.remove('hidden');
+      document.getElementById('hud').classList.add('hidden');
+      document.getElementById('menu-badge-btn').classList.add('hidden');
+      document.getElementById('pause-btn').classList.add('hidden');
+      audio.stopBGM();
+    };
+
+    document.getElementById('modal-close-btn').onclick = () => {
+      audio.playClick();
+      closeModals();
+    };
+
+    // 2-Page Modal Global Buttons
+    const modalNextBtn = document.getElementById('modal-next-btn');
+    const modalBackBtn = document.getElementById('modal-back-btn');
+    
+    modalNextBtn.onclick = () => {
+      audio.playClick();
+      document.getElementById('page-1').classList.add('hidden');
+      document.getElementById('page-2').classList.remove('hidden');
+      modalNextBtn.classList.add('hidden');
+      modalBackBtn.classList.remove('hidden');
+      document.getElementById('modal-complete-btn').classList.remove('hidden');
+    };
+
+    modalBackBtn.onclick = () => {
+      audio.playClick();
+      document.getElementById('page-2').classList.add('hidden');
+      document.getElementById('page-1').classList.remove('hidden');
+      modalNextBtn.classList.remove('hidden');
+      modalBackBtn.classList.add('hidden');
+      document.getElementById('modal-complete-btn').classList.add('hidden');
+    };
+
+    const soundBtn = document.getElementById('sound-btn');
+    soundBtn.onclick = () => {
+      const isMuted = audio.toggleMute();
+      if (isMuted) {
+        soundBtn.innerHTML = `<i data-lucide="volume-x" class="w-5 h-5 text-red-400"></i><span class="hidden md:inline">AUDIO: OFF</span>`;
+        soundBtn.classList.add('bg-red-950/60');
+      } else {
+        soundBtn.innerHTML = `<i data-lucide="volume-2" class="w-5 h-5 text-emerald-400"></i><span class="hidden md:inline">AUDIO: ON</span>`;
+        soundBtn.classList.remove('bg-red-950/60');
+      }
+      lucide.createIcons();
+    };
+
+    const resetProgressBtn = document.getElementById('reset-progress-btn');
+    if (localStorage.getItem(appId)) {
+      resetProgressBtn.classList.remove('hidden');
+    }
+    resetProgressBtn.onclick = () => {
+      resetProgress();
+      resetProgressBtn.classList.add('hidden');
+    };
+
+    function triggerGraduation() {
+      isGraduated = true;
+      audio.stopBGM();
+      audio.playFanfare();
+
+      for (let i = 0; i < 5; i++) {
+        setTimeout(addFirework, i * 600);
+      }
+
+      setTimeout(() => {
+        document.getElementById('graduation-modal').classList.remove('hidden');
+      }, 1500);
+    }
+
+    document.getElementById('grad-replay-btn').onclick = () => {
+      audio.playClick();
+      gameState.completedClassrooms = [];
+      isGraduated = false;
+      saveGame();
+      closeModals();
+      document.getElementById('graduation-modal').classList.add('hidden');
+      player.x = 150;
+      audio.startBGM();
+    };
+
+    document.getElementById('grad-menu-btn').onclick = () => {
+      audio.playClick();
+      gameState.completedClassrooms = [];
+      isGraduated = false;
+      saveGame();
+      closeModals();
+      document.getElementById('graduation-modal').classList.add('hidden');
+      document.getElementById('main-menu').classList.remove('hidden');
+      document.getElementById('hud').classList.add('hidden');
+      document.getElementById('menu-badge-btn').classList.add('hidden');
+      document.getElementById('pause-btn').classList.add('hidden');
+      player.x = 150;
+    };
+
+    window.onload = function() {
+      lucide.createIcons();
+      loadSave();
+      requestAnimationFrame(update);
+    };
+
+  </script>
+</body>
+</html>
